@@ -35,7 +35,7 @@ export function isModalOpen(): boolean {
 }
 
 export async function rename(id: string, name: string): Promise<void> {
-  await post("/rename", { id, name });
+  await post("rename", { id, name });
   await refresh();
 }
 
@@ -48,7 +48,7 @@ function nameField(label: string, id: string, current: string, auto: string, isC
     if (e.key !== "Enter") return;
     const name = input.value.trim() === auto ? "" : input.value.trim();
     // A work unit's name is the title in its kanban card file.
-    void (isCard ? post("/board", { id, title: name }).then(refresh) : rename(id, name));
+    void (isCard ? post("board", { id, title: name }).then(refresh) : rename(id, name));
     input.blur();
   };
   row.append(k, input);
@@ -129,7 +129,7 @@ async function showReviews(id: string, url: string): Promise<void> {
   const box = el("section", "reviews");
   box.append(el("h4", "", "받은 리뷰"), el("p", "quiet", "불러오는 중…"));
   detailBox.append(box);
-  const res = await api(`/reviews?url=${encodeURIComponent(url)}`).catch(() => null);
+  const res = await api(`reviews?url=${encodeURIComponent(url)}`).catch(() => null);
   if (shownId !== id) return; // another node was opened meanwhile
   const data: Reviews | null = res?.ok ? await res.json() : null;
   box.lastElementChild!.remove();

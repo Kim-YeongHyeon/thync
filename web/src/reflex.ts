@@ -84,7 +84,7 @@ export function openReflex(id: string): void {
     ok.disabled = true;
     const n = selected();
     const approve = !choice.hidden && choice.querySelector<HTMLInputElement>("input[value=approve]")?.checked === true;
-    const res = await post("/reflex", { id: n.id, approve });
+    const res = await post("reflex", { id: n.id, approve });
     const { message } = await res.json().catch(() => ({ message: `실패 (${res.status})` }));
     detailBox.replaceChildren(p(message));
     if (res.ok) renderer.burst(n.id, ROLE_COLOR.running, 1500);

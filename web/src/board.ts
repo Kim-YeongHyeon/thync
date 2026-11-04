@@ -14,7 +14,7 @@ const stageEl = document.querySelector<HTMLElement>("#stage")!;
 const COLUMN_NAME: Record<string, string> = { todo: "Todo", doing: "진행 중", background: "백그라운드 진행 중", reflex: "맡긴 일", done: "완료" };
 let busy = false; // while dragging or editing, the 2 s refresh must not redraw the cards
 
-const saveCard = (body: Record<string, unknown>) => post("/board", body);
+const saveCard = (body: Record<string, unknown>) => post("board", body);
 
 function cardView(c: ApiCard): HTMLDivElement {
   const el = Object.assign(document.createElement("div"), { className: "card", draggable: true });

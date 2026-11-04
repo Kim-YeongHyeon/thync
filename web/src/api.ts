@@ -20,6 +20,6 @@ export const post = (path: string, body: unknown): Promise<Response> =>
 
 /** null when the token is missing or wrong. */
 export async function fetchGraph(): Promise<ApiGraph | null> {
-  const res = await api(`/graph.json?days=${state.days}`);
+  const res = await api(`graph.json?days=${state.days}`);
   return res.status === 401 ? null : res.json();
 }
