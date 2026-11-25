@@ -78,7 +78,7 @@ export function showWaiting(n: ApiNode): void {
     const answers = picks.map((p) => p());
     if (answers.some((a) => !a)) { note.textContent = "모든 질문에 답을 골라 주세요."; return; }
     ok.disabled = true;
-    const r = await post("/answer", { id: w.id, answers });
+    const r = await post("answer", { id: w.id, answers });
     if (r.ok) { closeDetail(); await refresh(); return; }
     ok.disabled = false;
     note.textContent = r.status === 409 ? "세션이 더 이상 thync 의 답을 기다리지 않아요. 세션에서 답해 주세요." : "보내지 못했어요.";
