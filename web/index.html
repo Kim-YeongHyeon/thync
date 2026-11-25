@@ -15,7 +15,7 @@
     #stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
     #brain { position: relative; flex: 1 1 58%; min-height: 0; }
     #graph { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
-    #hud { position: absolute; top: 14px; left: 16px; display: flex; gap: 12px; align-items: center;
+    #hud { position: absolute; top: 14px; left: 16px; right: 140px; display: flex; gap: 12px; align-items: flex-start;
       font: 12px "JetBrains Mono", Menlo, monospace; letter-spacing: .08em; color: var(--quiet); }
     #hud b { color: var(--ink); }
     #rotate { position: absolute; top: 10px; right: 16px; height: 28px; padding: 0 12px; background: rgba(12, 11, 14, .6);
@@ -27,7 +27,7 @@
     @keyframes beat { 50% { transform: scale(1.6); opacity: .6; } }
     #live { position: absolute; right: 16px; bottom: 12px; width: min(560px, calc(100% - 32px)); list-style: none;
       margin: 0; padding: 0; font-size: 12px; pointer-events: auto; }
-    #live li { display: grid; grid-template-columns: 62px 150px 1fr; gap: 8px; padding: 3px 8px; border: 0;
+    #live li { display: grid; grid-template-columns: 96px 150px 1fr; gap: 8px; padding: 3px 8px; border: 0;
       border-left: 2px solid var(--line); border-radius: 0; background: rgba(12, 11, 14, .55); white-space: nowrap; }
     #live li.prompt { border-left-color: #ffcf6b; } #live li.tool { border-left-color: #6be3ff; }
     #live time { color: var(--quiet); font: 11px Menlo, monospace; }
@@ -68,6 +68,8 @@
     .card .tags i { font-style: normal; font-size: 10.5px; color: var(--quiet); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
     @media (max-width: 1100px) { #board { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-y: auto; } }
     #board section.reflex { border-color: rgba(107, 227, 255, .35); }
+    #board section.waiting { border-color: rgba(255, 207, 107, .5); }
+    #board section[hidden] { display: none; }
     #board section.reflex h3 { color: #6be3ff; }
     #board section.over { border-color: #ffcf6b; background: #1d1b17; }
     #board section[hidden] { display: none; }
@@ -81,7 +83,7 @@
     .card .tags i.moved { cursor: pointer; }
     .card .note { font-size: 11.5px; color: var(--ink); margin-top: 6px; white-space: pre-wrap; border-left: 2px solid var(--line); padding-left: 6px; }
     .card .tags i.moved { color: #ffcf6b; border-color: rgba(255, 207, 107, .4); }
-    #help { position: absolute; bottom: 14px; left: 16px; font: 11px Menlo, monospace; color: var(--quiet); }
+    #help { position: absolute; top: 44px; right: 16px; font: 11px Menlo, monospace; color: var(--quiet); cursor: help; }
     aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 16px; }
     .seg { display: flex; gap: 4px; margin-bottom: 18px; }
     .seg button { flex: 1; background: none; border: 1px solid var(--line); color: var(--quiet); border-radius: 6px;
@@ -115,7 +117,9 @@
     .card { position: relative; padding-right: 64px; }
     li.empty { color: var(--quiet); font-size: 12px; cursor: default; }
     .toggle { display: block; font-size: 12px; color: var(--quiet); margin: -6px 0 12px; cursor: pointer; }
-    .legend { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 11px; color: var(--quiet); }
+    .legend { font-size: 11px; color: var(--quiet); }
+    .legend summary { cursor: pointer; }
+    .legend span { display: inline-block; margin: 6px 10px 0 0; }
     .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
     .main { font-size: 13px; line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .sub { font-size: 11px; color: var(--quiet); margin-top: 2px; }
@@ -143,6 +147,9 @@
     #detail .review header a { color: var(--quiet); }
     #detail .review header a:hover { color: var(--glow); }
     #detail .review p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; max-height: 220px; overflow-y: auto; }
+    #detail .review label.choice { display: block; margin: 4px 0; cursor: pointer; }
+    #detail .review input[type="text"] { width: 100%; margin-top: 6px; background: transparent; color: var(--ink);
+      border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }
     #detail .actions { display: flex; justify-content: flex-end; gap: 8px; border-top: 0; padding-top: 6px; }
     #detail .actions button { background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 6px;
       font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; }
@@ -166,14 +173,14 @@
       <div id="hud"><span class="dot"></span><b>THYNC</b><span id="status">불러오는 중</span></div>
       <button id="rotate" type="button"></button>
       <ul id="live"></ul>
-      <div id="help">드래그 회전 · 스크롤 확대 · 노드 클릭 선택 · PR 노드를 맨 아래 줄기에 놓으면 리뷰 작업을 맡김 · 카드는 끌어서 옮기고 두 번 눌러 고침</div>
+      <div id="help" title="드래그 회전 · 스크롤 확대 · 노드 클릭 선택 · PR 노드를 맨 아래 줄기에 놓으면 리뷰 작업을 맡김 · 카드는 끌어서 옮기고 두 번 눌러 고침">? 조작법</div>
     </div>
     <div id="splitter" title="끌어서 칸반 높이 바꾸기 · 두 번 누르면 원래대로" aria-label="칸반 높이 조절" role="separator" aria-orientation="horizontal"></div>
     <div id="boardbar"><span class="modes"><button data-mode="both">뇌 + 칸반</button><button data-mode="brain">뇌만</button><button data-mode="board">칸반만</button></span><span id="board-hint">끌어서 옮기기 · 제목이나 메모를 두 번 눌러 바로 고치기 · 카드 하나 = Markdown 파일 하나</span><button id="add-card">+ 카드</button></div>
     <div id="board">
+      <section data-col="waiting" class="waiting" hidden><h3>선택 대기</h3><div></div></section>
       <section data-col="todo"><h3>Todo</h3><div></div></section>
       <section data-col="doing"><h3>진행 중</h3><div></div></section>
-      <section data-col="background"><h3>백그라운드 진행 중</h3><div></div></section>
       <section data-col="reflex" class="reflex"><h3>맡긴 일</h3><div></div></section>
       <section data-col="done"><h3>완료</h3><div></div></section>
     </div>
@@ -192,7 +199,7 @@
       <button data-days="30">1달</button>
     </div>
     <label class="toggle"><input type="checkbox" id="show-all"> 지난 작업도 보기 (Backlog·완료 포함)</label>
-    <div class="legend"><span><i style="background:#ffcf6b"></i>내가 집중</span><span><i style="background:#6be3ff"></i>백그라운드</span><span><i style="background:#ff8a70"></i>리뷰 요청</span><span><i style="background:#c9a7ff"></i>보낸 리뷰</span><span><i style="background:#7fa7d6"></i>회사</span><span><i style="background:#8fd19a"></i>개인</span></div>
+    <details class="legend"><summary>색 설명</summary><span><i style="background:#ffcf6b"></i>내가 집중</span><span><i style="background:#6be3ff"></i>백그라운드</span><span><i style="background:#ff8a70"></i>리뷰 요청</span><span><i style="background:#c9a7ff"></i>보낸 리뷰</span><span><i style="background:#7fa7d6"></i>회사</span><span><i style="background:#8fd19a"></i>개인</span></details>
     <h2>내가 집중하는 일 · 최대 4</h2>
     <ul id="focus"></ul>
     <h2>백그라운드</h2>

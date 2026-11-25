@@ -11,12 +11,13 @@ export const detailBox = document.querySelector<HTMLDivElement>("#detail")!;
 
 const DETAIL_LABEL: Record<string, string> = {
   text: "내용", last_prompt: "마지막 입력", author: "작성자", reviewers: "리뷰 대기", review_state: "리뷰 상태",
-  jira_status: "Jira 상태", cwd: "작업 폴더", branch: "브랜치", url: "링크" };
+  jira_status: "Jira 상태", host: "서버", cwd: "작업 폴더", branch: "브랜치", url: "링크" };
 
 let shownId: string | null = null;
 
 export function closeDetail(): void {
   modalEl.hidden = true;
+  modalEl.style.inset = "";
   shownId = null;
 }
 document.querySelector<HTMLButtonElement>("#modal-close")!.onclick = closeDetail;
@@ -24,9 +25,12 @@ modalEl.onclick = (e) => { if (e.target === modalEl) closeDetail(); };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modalEl.hidden) closeDetail(); });
 
 /** Use the modal for something other than node details (it then ignores repeated showDetail calls). */
-export function claimModal(title: string): void {
+export function claimModal(title: string, overBrain = false): void {
   shownId = "custom";
   modalTitle.textContent = title;
+  // Cover just the brain, so the question opens in its middle; the window when the brain is hidden.
+  const r = document.querySelector("#brain")!.getBoundingClientRect();
+  modalEl.style.inset = overBrain && r.height ? `${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px` : "";
   modalEl.hidden = false;
 }
 
