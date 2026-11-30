@@ -13,7 +13,7 @@ from .config import (ACTIVITY_SEC, BACKGROUND_SEC, DEFAULT_DAYS, FILES_PER_SESSI
                      RUNNING_STALE_SEC, COMPANY_ROOTS, SESSIONS, SOURCES)
 from .reflex import REFLEX_SKILL
 from .sources import github, notion, remote
-from .sources.claude_code import load_sessions, repo_of
+from .sources.claude_code import bridges, load_sessions, repo_of
 from .sources.jira import BRANCH_KEY, TITLE_KEY, Jira
 from .store import load_names, load_reflexes, read_cards
 from .util import epoch
@@ -170,6 +170,7 @@ def build_graph(days: int = DEFAULT_DAYS) -> dict:
             if k.split("-")[0] in prefixes:
                 edge(pid, ticket(k, PROFILE_WORK))
 
+    links = bridges() if SESSIONS else {}
     for s, last, subs in sessions:
         age = now - last
         recent_prompts = [p for p in s.prompts if epoch(p[0]) > now - FOCUS_SEC]
@@ -203,7 +204,7 @@ def build_graph(days: int = DEFAULT_DAYS) -> dict:
                    focus_prompts=len(recent_prompts), subagents=subs, claude_working=claude_working,
                    turn_ended=not waiting and not s.claude_turn and subs == 0,
                    last_at=last_prompt_at, act=model.retention(age), reflex=reflex_url,
-                   last_prompt=s.prompts[-1][1][:200], repo=repo, unit=ukey, host=host,
+                   last_prompt=s.prompts[-1][1][:200], repo=repo, unit=ukey, host=host, bridge=links.get(s.id, ""),
                    waiting=waiting and {**waiting, "answerable": answerable})
 
         if reflex_url:

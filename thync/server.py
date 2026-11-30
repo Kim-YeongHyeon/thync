@@ -294,7 +294,7 @@ class Handler(SimpleHTTPRequestHandler):
 def status_of(g: dict) -> dict:
     """GET /status.json: the few numbers and questions the desktop character shows (desktop/)."""
     nodes = g["nodes"]
-    waiting = [{"session": n["id"], "title": n["name"], "host": n["detail"].get("host", ""),
+    waiting = [{"session": n["id"], "title": n["name"], "host": n["detail"].get("host", ""), "bridge": n["detail"].get("bridge", ""),
                 "question": (n["detail"]["waiting"].get("questions") or [{}])[0].get("question", ""),
                 "answerable": bool(n["detail"]["waiting"].get("answerable"))}
                for n in nodes if n["kind"] == "workThread" and n["detail"].get("waiting")]
@@ -312,7 +312,7 @@ def session_state(n: dict) -> dict:
     d = n["detail"]
     state = ("waiting" if d.get("waiting") else "working" if d.get("claude_working")
              else "ended" if d.get("turn_ended") else "stalled")  # stalled: Claude's turn, but the log went quiet
-    return {"session": n["id"], "title": n["name"], "host": d.get("host", ""), "state": state,
+    return {"session": n["id"], "title": n["name"], "host": d.get("host", ""), "bridge": d.get("bridge", ""), "state": state,
             "background": "running" in n["roles"]}
 
 

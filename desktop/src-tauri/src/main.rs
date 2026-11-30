@@ -22,9 +22,31 @@ fn state_dir() -> PathBuf {
 
 /// Optional ~/.thync/pet.json, for a thync that sits behind another server: "hub" (base URL), "token_file",
 /// "token_header", "open" (page URL, {token} filled in) and "sprites" (a folder of character frames).
-fn cfg(key: &str) -> Option<String> {
+fn cfg_value(key: &str) -> Option<serde_json::Value> {
     let text = std::fs::read_to_string(state_dir().join("pet.json")).ok()?;
-    serde_json::from_str::<serde_json::Value>(&text).ok()?.get(key)?.as_str().map(String::from)
+    serde_json::from_str::<serde_json::Value>(&text).ok()?.get(key).cloned()
+}
+
+fn cfg(key: &str) -> Option<String> {
+    cfg_value(key)?.as_str().map(String::from)
+}
+
+/// pet.json "wander": false keeps the character where it was put.
+#[tauri::command]
+fn wander() -> bool {
+    cfg_value("wander") != Some(serde_json::Value::Bool(false))
+}
+
+/// Open one session in the Claude app by its Remote Control id (status.json "bridge").
+#[tauri::command]
+fn open_session(id: String) -> Result<(), String> {
+    let ok = (id.starts_with("session_") || id.starts_with("cse_"))
+        && id.len() <= 80
+        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+    if !ok {
+        return Err("bad session id".into());
+    }
+    Command::new("/usr/bin/open").arg(format!("claude://code/{id}")).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
 fn token() -> Option<String> {
@@ -130,7 +152,7 @@ fn start_hub() -> Result<(), String> {
 fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![status, open_thync, notify, start_hub, sprites])
+        .invoke_handler(tauri::generate_handler![status, open_thync, notify, start_hub, sprites, wander, open_session])
         .setup(|app| {
             // Lives in the menu bar, not the Dock.
             #[cfg(target_os = "macos")]

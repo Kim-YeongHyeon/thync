@@ -178,6 +178,24 @@ def known_sessions() -> list[Session]:
         return [s for _, s in _sessions.values()]
 
 
+def bridges() -> dict[str, str]:
+    """session id -> its Remote Control session id (~/.claude/sessions/<pid>.json), so a click can open that
+    session in the Claude app (claude://code/<id>). Newer files win when a session was resumed."""
+    out = {}
+    try:
+        files = sorted((HOME / ".claude" / "sessions").glob("*.json"), key=lambda f: f.stat().st_mtime)
+    except OSError:
+        return out
+    for f in files:
+        try:
+            d = json.loads(f.read_text())
+            if d.get("bridgeSessionId"):
+                out[str(d.get("sessionId"))] = str(d["bridgeSessionId"])
+        except (OSError, ValueError, AttributeError):
+            pass
+    return out
+
+
 def repo_of(cwd: str) -> str:
     """Repository folder name for a session's working directory ('' for the home folder)."""
     root = cwd.split("/.claude/worktrees/")[0]

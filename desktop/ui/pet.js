@@ -42,6 +42,9 @@ let steppedAt = 0, tailShown = 0, slant = 0;
 let blinkAt = performance.now() + 2500;
 // Optional character sprites instead of the cloud (~/.thync/pet.json "sprites"): frame name -> ImageBitmap.
 let pat = null, faceLeft = false;
+let wander = true;          // pet.json "wander": false keeps it still
+invoke("wander").then((v) => { wander = v; }).catch(() => {});
+let lastDone = null;        // the session whose run ended last; a click opens it in the Claude app
 invoke("sprites").then(async (s) => {
   if (!s) return;
   const frames = {};
@@ -102,6 +105,7 @@ function noticeFinished() {
     invoke("notify", { title: "thync · 끝났어요", body: `${s.host || "이 Mac"} · ${s.title}` }).catch(() => {});
   }
   if (finished.length) {
+    lastDone = finished[finished.length - 1];
     done = { session: finished[finished.length - 1], more: finished.length - 1, until: performance.now() + DONE_MS };
   }
 }
@@ -127,7 +131,7 @@ async function pickTarget(now) {
 
 let lastMove = 0;
 async function move(now) {
-  if (!pos || dragging || hovered || now < pausedUntil) return;
+  if (!wander || !pos || dragging || hovered || now < pausedUntil) return;
   const speed = LOOK[mood].speed;
   if (!speed) return;
   if (!target) { await pickTarget(now); return; }
@@ -361,11 +365,11 @@ function drawBubble() {
   let lines = null;
   if (mood === "waiting") {
     const w = status.waiting[0];
-    lines = [`? ${w.host || "이 Mac"} · ${w.title}`, w.question, w.answerable ? "눌러서 답하기" : "세션에서 답해 주세요"];
+    lines = [`? ${w.host || "이 Mac"} · ${w.title}`, w.question, w.bridge ? "눌러서 Claude 에서 열기" : w.answerable ? "눌러서 답하기" : "세션에서 답해 주세요"];
   } else if (mood === "done") {
     const s = done.session;
     lines = [`✓ ${s.host || "이 Mac"} · ${s.title}`, done.more ? `외 ${done.more}개도 끝났어요` : "Claude 가 일을 마쳤어요",
-      "눌러서 thync 열기"];
+      s.bridge ? "눌러서 Claude 에서 열기" : "눌러서 thync 열기"];
   } else if (hovered) {
     lines = mood === "offline" ? ["thync 허브가 꺼져 있어요", "메뉴 막대에서 켤 수 있어요"]
       : [`집중 ${status.focus} · Claude 작업 ${status.working} · 리뷰 ${status.reviews}`,
@@ -427,7 +431,9 @@ canvas.addEventListener("pointermove", async (e) => {
   }
 });
 canvas.addEventListener("pointerup", () => {
-  if (down) invoke("open_thync").catch(() => {});
+  // A waiting or just-finished session with a Remote Control id opens in the Claude app; anything else opens thync.
+  const s = status && (status.waiting[0] || lastDone);
+  if (down) (s && s.bridge ? invoke("open_session", { id: s.bridge }) : invoke("open_thync")).catch(() => invoke("open_thync").catch(() => {}));
   down = null;
 });
 
