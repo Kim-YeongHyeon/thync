@@ -44,7 +44,8 @@ let blinkAt = performance.now() + 2500;
 let pat = null, faceLeft = false;
 let wander = true;          // pet.json "wander": false keeps it still
 invoke("wander").then((v) => { wander = v; }).catch(() => {});
-let lastDone = null;        // the session whose run ended last; a click opens it in the Claude app
+let ended = [];            // sessions whose run ended and that I have not answered yet, newest first; clicks walk them
+let clicks = 0;
 invoke("sprites").then(async (s) => {
   if (!s) return;
   const frames = {};
@@ -94,6 +95,8 @@ function noticeFinished() {
   const now = Date.now(), next = new Map(), finished = [];
   for (const s of status.sessions || []) {
     const run = working.get(s.session);
+    if (s.state !== "ended") ended = ended.filter((e) => e.session !== s.session);   // it went on: no longer waiting for me
+    if (s.state === "ended" && run && s.bridge) ended = [s, ...ended.filter((e) => e.session !== s.session)];
     if (s.state === "working") {
       next.set(s.session, { since: run ? run.since : now, background: s.background || Boolean(run && run.background) });
     } else if (s.state === "ended" && run && (run.background || now - run.since >= LONG_RUN_MS)) {
@@ -105,7 +108,6 @@ function noticeFinished() {
     invoke("notify", { title: "thync · 끝났어요", body: `${s.host || "이 Mac"} · ${s.title}` }).catch(() => {});
   }
   if (finished.length) {
-    lastDone = finished[finished.length - 1];
     done = { session: finished[finished.length - 1], more: finished.length - 1, until: performance.now() + DONE_MS };
   }
 }
@@ -373,7 +375,7 @@ function drawBubble() {
   } else if (hovered) {
     lines = mood === "offline" ? ["thync 허브가 꺼져 있어요", "메뉴 막대에서 켤 수 있어요"]
       : [`집중 ${status.focus} · Claude 작업 ${status.working} · 리뷰 ${status.reviews}`,
-        ...(status.hosts || []).map((h) => `${h.name} ${h.ok ? "연결됨" : "끊김"}`), "눌러서 thync 열기"];
+        ...(status.hosts || []).map((h) => `${h.name} ${h.ok ? "연결됨" : "끊김"}`), ended.length ? `끝난 세션 ${ended.length}개 · 누를 때마다 다음 세션` : "눌러서 thync 열기"];
   }
   if (!lines) return;
   ctx.font = "12px -apple-system, sans-serif";
@@ -432,8 +434,10 @@ canvas.addEventListener("pointermove", async (e) => {
 });
 canvas.addEventListener("pointerup", () => {
   // A waiting or just-finished session with a Remote Control id opens in the Claude app; anything else opens thync.
-  const s = status && (status.waiting[0] || lastDone);
-  if (down) (s && s.bridge ? invoke("open_session", { id: s.bridge }) : invoke("open_thync")).catch(() => invoke("open_thync").catch(() => {}));
+  // Each click opens the next one, waiting questions first, and starts over after the last.
+  const list = status ? [...status.waiting, ...ended].filter((x) => x.bridge) : [];
+  const s = list.length ? list[clicks++ % list.length] : null;
+  if (down) (s ? invoke("open_session", { id: s.bridge }) : invoke("open_thync")).catch(() => invoke("open_thync").catch(() => {}));
   down = null;
 });
 
