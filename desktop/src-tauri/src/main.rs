@@ -40,6 +40,10 @@ fn wander() -> bool {
 /// Open one session in the Claude app by its Remote Control id (status.json "bridge").
 #[tauri::command]
 fn open_session(id: String) -> Result<(), String> {
+    if id.is_empty() {
+        // no session to name: just bring the Claude app forward
+        return Command::new("/usr/bin/open").args(["-a", "Claude"]).spawn().map(|_| ()).map_err(|e| e.to_string());
+    }
     let ok = (id.starts_with("session_") || id.starts_with("cse_"))
         && id.len() <= 80
         && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');

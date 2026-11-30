@@ -375,7 +375,7 @@ function drawBubble() {
   } else if (hovered) {
     lines = mood === "offline" ? ["thync 허브가 꺼져 있어요", "메뉴 막대에서 켤 수 있어요"]
       : [`집중 ${status.focus} · Claude 작업 ${status.working} · 리뷰 ${status.reviews}`,
-        ...(status.hosts || []).map((h) => `${h.name} ${h.ok ? "연결됨" : "끊김"}`), ended.length ? `끝난 세션 ${ended.length}개 · 누를 때마다 다음 세션` : "눌러서 thync 열기"];
+        ...(status.hosts || []).map((h) => `${h.name} ${h.ok ? "연결됨" : "끊김"}`), ended.length ? `끝난 세션 ${ended.length}개 · 누를 때마다 다음 세션` : "누를 때마다 다음 세션 (Claude)"];
   }
   if (!lines) return;
   ctx.font = "12px -apple-system, sans-serif";
@@ -435,9 +435,13 @@ canvas.addEventListener("pointermove", async (e) => {
 canvas.addEventListener("pointerup", () => {
   // A waiting or just-finished session with a Remote Control id opens in the Claude app; anything else opens thync.
   // Each click opens the next one, waiting questions first, and starts over after the last.
-  const list = status ? [...status.waiting, ...ended].filter((x) => x.bridge) : [];
+  // Then the other sessions whose turn ended (seen before this app started), then any session. With none that
+  // the Claude app can open, the app itself comes to the front; thync stays in the menu bar.
+  const rest = status ? (status.sessions || []).filter((x) => !ended.some((e) => e.session === x.session)) : [];
+  const all = status ? [...status.waiting, ...ended, ...rest.filter((x) => x.state === "ended")].filter((x) => x.bridge) : [];
+  const list = all.length ? all : rest.filter((x) => x.bridge);
   const s = list.length ? list[clicks++ % list.length] : null;
-  if (down) (s ? invoke("open_session", { id: s.bridge }) : invoke("open_thync")).catch(() => invoke("open_thync").catch(() => {}));
+  if (down) invoke("open_session", { id: s ? s.bridge : "" }).catch(() => {});
   down = null;
 });
 
