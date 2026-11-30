@@ -11,7 +11,7 @@ const tw = window.__TAURI__.window;
 const dpi = window.__TAURI__.dpi || tw;
 const win = tw.getCurrentWindow();
 
-const W = 260, H = 200, CX = 130, CY = 132;           // canvas size and the cloud's center
+const W = 260, H = 230, CX = 130, CY = 162;           // canvas size and the cloud's center
 const canvas = document.getElementById("pet");
 const ctx = canvas.getContext("2d");
 const ratio = window.devicePixelRatio || 1;
@@ -40,6 +40,14 @@ let tailAngle = Math.PI * 0.92, tailWant = Math.PI * 0.92;
 // The tail peeks out from behind only while the cloud travels on a slant, and fades otherwise.
 let steppedAt = 0, tailShown = 0, slant = 0;
 let blinkAt = performance.now() + 2500;
+// Optional character sprites instead of the cloud (~/.thync/pet.json "sprites"): frame name -> ImageBitmap.
+let pat = null, faceLeft = false;
+invoke("sprites").then(async (s) => {
+  if (!s) return;
+  const frames = {};
+  for (const [k, v] of Object.entries(s)) frames[k] = await createImageBitmap(new Blob([new Uint8Array(v)], { type: "image/png" }));
+  pat = frames;
+}).catch(() => {});
 
 // A run counts as finished when a session goes from working to its turn ended. Short interactive turns end every
 // minute or so, so only background runs or runs that worked for LONG_RUN_MS without a break are announced.
@@ -131,6 +139,7 @@ async function move(now) {
   pos.x += (dx / d) * step;
   pos.y += (dy / d) * step;
   tailWant = Math.atan2(-dy * 0.6, -dx);
+  if (Math.abs(dx) > 1) faceLeft = dx < 0;
   steppedAt = now;
   slant = Math.abs(dx * dy) / (d * d) * 2;     // 1 at 45 degrees, 0 when going straight across or up and down
   await win.setPosition(new dpi.LogicalPosition(Math.round(pos.x), Math.round(pos.y)));
@@ -156,6 +165,35 @@ function drawCloud(t) {
   ctx.fillStyle = "rgba(0,0,0,0.18)";
   ctx.beginPath(); ctx.ellipse(cx, CY + 52, 52 - bob, 7, 0, 0, Math.PI * 2); ctx.fill();
 
+  if (pat) drawPat(cx, cy, t, look); else drawBody(cx, cy, t, look, grey);
+  if (mood === "offline") drawZzz(cx, cy, t);
+  if (status && status.reviews > 0 && mood !== "offline") drawLetter(cx, cy, t);
+  if (mood === "working" && status) badge(cx + 52, cy - 34, `⚡${status.working}`, look.aura);
+  if (mood === "done") drawCheck(cx, cy, t);
+  if (status && status.waiting.length > 1) badge(cx + 52, cy - 34, `${status.waiting.length}`, look.aura);
+}
+
+// The sprite character: hammer up while a question waits, hammering while Claude works, sparks when a run ends.
+function drawPat(cx, cy, t, look) {
+  const K = 1.5, w = 70 * K, h = 83 * K;
+  const frame = mood === "waiting" ? "swing-up"
+    : mood === "working" ? ["swing-up", "hit", "hit-spark", "hit"][Math.floor(t / 160) % 4]
+    : mood === "done" ? ["hit-burst", "hit-spark"][Math.floor(t / 220) % 2] : "idle";
+  const glow = ctx.createRadialGradient(cx, cy, 8, cx, cy, 95);
+  glow.addColorStop(0, hexA(look.aura, mood === "waiting" ? 0.55 + Math.sin(t / 150) * 0.15 : 0.4));
+  glow.addColorStop(1, hexA(look.aura, 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(cx - 95, cy - 95, 190, 190);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = mood === "offline" ? 0.45 : 1;
+  ctx.translate(cx, cy + 52);
+  if (faceLeft) ctx.scale(-1, 1);
+  ctx.drawImage(pat[frame] || pat.idle, -w / 2, -h, w, h);
+  ctx.restore();
+}
+
+function drawBody(cx, cy, t, look, grey) {
   drawTail(cx, cy, t, grey);
 
   // aura
@@ -183,11 +221,6 @@ function drawCloud(t) {
 
   if (mood === "working") drawBolts(cx, cy, t);
   drawFace(cx, cy, t);
-  if (mood === "offline") drawZzz(cx, cy, t);
-  if (status && status.reviews > 0 && mood !== "offline") drawLetter(cx, cy, t);
-  if (mood === "working" && status) badge(cx + 52, cy - 34, `⚡${status.working}`, look.aura);
-  if (mood === "done") drawCheck(cx, cy, t);
-  if (status && status.waiting.length > 1) badge(cx + 52, cy - 34, `${status.waiting.length}`, look.aura);
 }
 
 // A round, fluffy pompom on the cloud's back, like a bunny tail: it sits on the side away from where the cloud

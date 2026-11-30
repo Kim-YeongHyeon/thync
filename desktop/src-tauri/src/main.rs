@@ -20,8 +20,15 @@ fn state_dir() -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".thync"))
 }
 
+/// Optional ~/.thync/pet.json, for a thync that sits behind another server: "hub" (base URL), "token_file",
+/// "token_header", "open" (page URL, {token} filled in) and "sprites" (a folder of character frames).
+fn cfg(key: &str) -> Option<String> {
+    let text = std::fs::read_to_string(state_dir().join("pet.json")).ok()?;
+    serde_json::from_str::<serde_json::Value>(&text).ok()?.get(key)?.as_str().map(String::from)
+}
+
 fn token() -> Option<String> {
-    std::fs::read_to_string(state_dir().join("token"))
+    std::fs::read_to_string(cfg("token_file").map(PathBuf::from).unwrap_or_else(|| state_dir().join("token")))
         .ok()
         .map(|t| t.trim().to_string())
         .filter(|t| !t.is_empty())
@@ -38,8 +45,8 @@ fn status() -> Result<serde_json::Value, String> {
     let token = token().ok_or("thync 토큰이 없어요")?;
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(3)).build();
     agent
-        .get(&format!("{HUB}/status.json"))
-        .set("X-Thync-Token", &token)
+        .get(&format!("{}/status.json", cfg("hub").unwrap_or_else(|| HUB.to_string())))
+        .set(&cfg("token_header").unwrap_or_else(|| "X-Thync-Token".to_string()), &token)
         .call()
         .map_err(|e| e.to_string())?
         .into_json::<serde_json::Value>()
@@ -52,12 +59,29 @@ fn show_main(app: &AppHandle) -> tauri::Result<()> {
         w.unminimize()?;
         return w.set_focus();
     }
-    let url: tauri::Url = format!("{HUB}/#t={}", token().unwrap_or_default()).parse().expect("hub url");
+    let tok = token().unwrap_or_default();
+    let url: tauri::Url = match cfg("open") {
+        Some(open) => open.replace("{token}", &tok),
+        None => format!("{HUB}/#t={tok}"),
+    }
+    .parse()
+    .map_err(|_| tauri::Error::InvalidWebviewUrl("pet.json open"))?;
     let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
         .title("thync")
         .inner_size(1400.0, 900.0)
         .build()?;
     w.set_focus()
+}
+
+/// Character frames to draw instead of the cloud, as PNG bytes by frame name; None keeps the cloud.
+#[tauri::command]
+fn sprites() -> Option<serde_json::Value> {
+    let dir = PathBuf::from(cfg("sprites")?);
+    let mut out = serde_json::Map::new();
+    for name in ["idle", "swing-up", "hit", "hit-spark", "hit-burst"] {
+        out.insert(name.to_string(), serde_json::json!(std::fs::read(dir.join(format!("{name}.png"))).ok()?));
+    }
+    Some(out.into())
 }
 
 #[tauri::command]
@@ -81,6 +105,9 @@ fn notify(app: AppHandle, title: String, body: String) {
 /// ~/.thync/run.sh wins when it exists (it may pick a GitHub account); the hub outlives this app either way.
 #[tauri::command]
 fn start_hub() -> Result<(), String> {
+    if cfg("hub").is_some() {
+        return Ok(()); // someone else runs that server
+    }
     let run = state_dir().join("run.sh");
     let mut cmd = Command::new("/bin/zsh");
     if run.exists() {
@@ -103,7 +130,7 @@ fn start_hub() -> Result<(), String> {
 fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![status, open_thync, notify, start_hub])
+        .invoke_handler(tauri::generate_handler![status, open_thync, notify, start_hub, sprites])
         .setup(|app| {
             // Lives in the menu bar, not the Dock.
             #[cfg(target_os = "macos")]
@@ -113,9 +140,14 @@ fn main() {
             let hub = MenuItem::with_id(app, "hub", "허브 켜기", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &toggle, &hub, &quit])?;
+            let face = cfg("sprites").and_then(|d| std::fs::read(PathBuf::from(d).join("idle.png")).ok());
+            let icon = match &face {
+                Some(bytes) => Image::from_bytes(bytes)?,
+                None => Image::from_bytes(include_bytes!("../icons/tray.png"))?,
+            };
             TrayIconBuilder::with_id("tray")
-                .icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
-                .icon_as_template(true)
+                .icon(icon)
+                .icon_as_template(face.is_none())
                 .tooltip("thync")
                 .menu(&menu)
                 .show_menu_on_left_click(true)
