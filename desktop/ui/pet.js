@@ -105,7 +105,7 @@ function noticeFinished() {
   }
   working = next;
   for (const s of finished) {
-    invoke("notify", { title: "thync · 끝났어요", body: `${s.host || "이 Mac"} · ${s.title}` }).catch(() => {});
+    invoke("notify", { title: "thync · 끝났어요", body: `${s.host || "이 Mac"} · ${s.title}`, done: true }).catch(() => {});
   }
   if (finished.length) {
     done = { session: finished[finished.length - 1], more: finished.length - 1, until: performance.now() + DONE_MS };

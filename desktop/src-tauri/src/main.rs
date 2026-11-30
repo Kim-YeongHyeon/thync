@@ -117,8 +117,11 @@ fn open_thync(app: AppHandle) -> Result<(), String> {
 
 /// A macOS notification and a short sound, for a question waiting on me or a long run that just ended.
 #[tauri::command]
-fn notify(app: AppHandle, title: String, body: String) {
+fn notify(app: AppHandle, title: String, body: String, done: Option<bool>) {
     let _ = app.notification().builder().title(title).body(body).show();
+    if done == Some(true) && cfg_value("done_sound") == Some(serde_json::Value::Bool(false)) {
+        return; // pet.json "done_sound": false: a finished run notifies without the sound
+    }
     let _ = Command::new("/usr/bin/afplay")
         .arg("/System/Library/Sounds/Glass.aiff")
         .stdin(Stdio::null())
